@@ -5,6 +5,8 @@ public sealed class CEFactory : IDisposable
     private readonly Repository _repo;
     private bool _disposed;
 
+    internal ApplicationContext Context => _repo.Context;
+
     public CEFactory(Repository repository)
     {
         _repo = repository ?? throw new ArgumentNullException(nameof(repository));

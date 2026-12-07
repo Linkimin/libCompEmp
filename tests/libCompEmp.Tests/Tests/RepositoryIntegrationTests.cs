@@ -60,6 +60,24 @@ public class RepositoryIntegrationTests
     }
 
     [Fact]
+    public void FactoryRegistration_OtherContext_KeepsPreviousFactory()
+    {
+        using var context = new ApplicationContext();
+        using var otherContext = new ApplicationContext();
+        var repository = new Repository(context);
+        using var factory = new CEFactory(repository);
+        using var otherFactory = new CEFactory(new Repository(otherContext));
+        repository.FactoryRegistration(factory);
+
+        Assert.Throws<ArgumentException>(() => repository.FactoryRegistration(otherFactory));
+
+        var company = repository.AddCompany("Север");
+        Assert.NotNull(company);
+        Assert.Same(company, Assert.Single(context.Companies));
+        Assert.Empty(otherContext.Companies);
+    }
+
+    [Fact]
     public void DisposedFactory_RejectsEachCreationMethod()
     {
         using var context = new ApplicationContext();

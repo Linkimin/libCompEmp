@@ -129,6 +129,56 @@ public class CompanyTests : IDisposable
     }
 
     [Fact]
+    public void AddCompanies_DuplicateCompanyIds_PreservesContext()
+    {
+        var original = factory.CreateCompany("Север");
+        var employee = factory.CreateEmployee("Иван", original)!;
+        var first = new Company("Юг", 7);
+        var second = new Company("Восток", 7);
+
+        Assert.Throws<ArgumentException>(() =>
+            repository.AddCompanies(new List<Company> { first, second }));
+
+        Assert.Same(original, Assert.Single(context.Companies));
+        Assert.Same(employee, Assert.Single(original.Employees));
+        Assert.Same(original, employee.Company);
+    }
+
+    [Fact]
+    public void AddCompanies_DuplicateEmployeeIdsWithinCompany_PreservesContext()
+    {
+        var original = factory.CreateCompany("Север");
+        var employee = factory.CreateEmployee("Иван", original)!;
+        var replacement = new Company("Юг", 5);
+        replacement.Employees.Add(new Employee("Мария", 1, replacement));
+        replacement.Employees.Add(new Employee("Олег", 1, replacement));
+
+        Assert.Throws<ArgumentException>(() =>
+            repository.AddCompanies(new List<Company> { replacement }));
+
+        Assert.Same(original, Assert.Single(context.Companies));
+        Assert.Same(employee, Assert.Single(original.Employees));
+        Assert.Same(original, employee.Company);
+    }
+
+    [Fact]
+    public void AddCompanies_SameEmployeeIdInDifferentCompanies_AcceptsBoth()
+    {
+        var first = new Company("Север", 5);
+        var second = new Company("Юг", 7);
+        var ivan = new Employee("Иван", 1, first);
+        var maria = new Employee("Мария", 1, second);
+        first.Employees.Add(ivan);
+        second.Employees.Add(maria);
+
+        int count = repository.AddCompanies(new List<Company> { first, second });
+
+        Assert.Equal(2, count);
+        Assert.Same(ivan, repository.GetEmployee(1, first.Id));
+        Assert.Same(maria, repository.GetEmployee(1, second.Id));
+    }
+
+    [Fact]
     public void AddCompanies_EmptyList_ClearsContext()
     {
         factory.CreateCompany("Север");

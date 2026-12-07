@@ -169,6 +169,24 @@ public class EmployeeTests : IDisposable
     }
 
     [Fact]
+    public void AddEmployees_DuplicateEmployeeIds_PreservesBothCompanies()
+    {
+        var other = factory.CreateCompany("Юг");
+        var first = factory.CreateEmployee("Иван", company)!;
+        var second = factory.CreateEmployee("Мария", other)!;
+
+        Assert.Throws<ArgumentException>(() =>
+            repository.AddEmployees(new List<Employee> { first, second }, company));
+
+        Assert.Same(first, Assert.Single(company.Employees));
+        Assert.Same(second, Assert.Single(other.Employees));
+        Assert.Same(company, first.Company);
+        Assert.Same(other, second.Company);
+        Assert.Equal(company.Id, first.CompanyId);
+        Assert.Equal(other.Id, second.CompanyId);
+    }
+
+    [Fact]
     public void AddEmployees_EmptyList_ClearsEmployees()
     {
         repository.AddEmployee("Иван", company);

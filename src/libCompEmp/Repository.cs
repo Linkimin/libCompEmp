@@ -13,7 +13,11 @@ public class Repository : IRepository
 
     public void FactoryRegistration(CEFactory factory)
     {
-        _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        ArgumentNullException.ThrowIfNull(factory);
+        if (factory.Context != Context)
+            throw new ArgumentException("Фабрика работает с другим контекстом.", nameof(factory));
+
+        _factory = factory;
     }
 
     public Company? AddCompany(string companyName)
@@ -24,8 +28,15 @@ public class Repository : IRepository
     public int AddCompanies(List<Company> companieslist)
     {
         ArgumentNullException.ThrowIfNull(companieslist);
+        var companyIds = new HashSet<int>();
         foreach (var company in companieslist)
+        {
             ArgumentNullException.ThrowIfNull(company);
+            if (!companyIds.Add(company.Id))
+                throw new ArgumentException($"Повторяется ID компании: {company.Id}.", nameof(companieslist));
+
+            CheckEmployeeIds(company.Employees);
+        }
 
         Context.Companies.Clear();
         foreach (var company in companieslist)
@@ -84,12 +95,10 @@ public class Repository : IRepository
     {
         ArgumentNullException.ThrowIfNull(emplist);
         ArgumentNullException.ThrowIfNull(company);
+        CheckEmployeeIds(emplist);
         var stored = GetCompany(company.Id);
         if (stored == null)
             return 0;
-
-        foreach (var employee in emplist)
-            ArgumentNullException.ThrowIfNull(employee);
 
         // На вход может прийти тот же список, который предстоит очистить.
         var replacement = emplist.ToList();
@@ -108,6 +117,17 @@ public class Repository : IRepository
         }
 
         return stored.Employees.Count;
+    }
+
+    private static void CheckEmployeeIds(List<Employee> employees)
+    {
+        var employeeIds = new HashSet<int>();
+        foreach (var employee in employees)
+        {
+            ArgumentNullException.ThrowIfNull(employee);
+            if (!employeeIds.Add(employee.Id))
+                throw new ArgumentException($"Повторяется ID сотрудника: {employee.Id}.", nameof(employees));
+        }
     }
 
     public Employee? UpdateEmployee(Employee employee, Company company)
