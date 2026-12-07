@@ -253,8 +253,7 @@ internal class Menu
             ViewUtils.PrintMessage("Действие отменено.");
             return;
         }
-        foreach (var company in _repository.GetCompanies().ToList())
-            _repository.RemoveCompany(company);
+        _repository.AddCompanies(new List<Company>());
         ViewUtils.PrintMessage("Все данные удалены.");
     }
 }

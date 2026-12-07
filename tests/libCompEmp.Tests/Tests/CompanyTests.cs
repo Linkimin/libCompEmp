@@ -179,14 +179,128 @@ public class CompanyTests : IDisposable
     }
 
     [Fact]
+    public void AddCompanies_SharedEmployee_PreservesCurrentRoster()
+    {
+        var original = factory.CreateCompany("Север");
+        var ivan = factory.CreateEmployee("Иван", original)!;
+        var second = new Company("Юг", 8);
+        second.Employees.Add(ivan);
+
+        Assert.Throws<ArgumentException>(() =>
+            repository.AddCompanies(new List<Company> { original, second }));
+
+        Assert.Same(original, Assert.Single(context.Companies));
+        Assert.Same(ivan, Assert.Single(original.Employees));
+        Assert.Same(original, ivan.Company);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(6, 0)]
+    [InlineData(6, -1)]
+    public void AddCompanies_NonpositiveId_PreservesCurrentRoster(int companyId, int employeeId)
+    {
+        var original = factory.CreateCompany("Север");
+        var ivan = factory.CreateEmployee("Иван", original)!;
+        var replacement = new Company("Юг", companyId);
+        replacement.Employees.Add(new Employee("Мария", employeeId, companyId));
+
+        Assert.ThrowsAny<ArgumentException>(() =>
+            repository.AddCompanies(new List<Company> { replacement }));
+
+        Assert.Same(original, Assert.Single(context.Companies));
+        Assert.Same(ivan, Assert.Single(original.Employees));
+        Assert.Same(original, ivan.Company);
+    }
+
+    [Fact]
+    public void AddCompanies_ImportedRoster_BindsEmployeesToListedCompany()
+    {
+        var company = new Company("Юг", 8);
+        var ivan = new Employee("Иван", 1, company.Id);
+        var maria = new Employee("Мария", 2, 15);
+        company.Employees.Add(ivan);
+        company.Employees.Add(maria);
+
+        repository.AddCompanies(new List<Company> { company });
+
+        Assert.Same(company, ivan.Company);
+        Assert.Same(company, maria.Company);
+        Assert.Equal(company.Id, maria.CompanyId);
+        Assert.Same(maria, repository.GetEmployee(maria.Id, company.Id));
+    }
+
+    [Fact]
+    public void AddCompanies_SharedRosterList_SurvivesReplacement()
+    {
+        var former = factory.CreateCompany("Север");
+        var ivan = factory.CreateEmployee("Иван", former)!;
+        var replacement = new Company("Юг", 8) { Employees = former.Employees };
+
+        repository.AddCompanies(new List<Company> { replacement });
+
+        Assert.Empty(former.Employees);
+        Assert.Same(ivan, Assert.Single(replacement.Employees));
+        Assert.Same(replacement, ivan.Company);
+        Assert.Equal(replacement.Id, ivan.CompanyId);
+    }
+
+    [Fact]
+    public void AddCompanies_ForeignCompany_PreservesBothContexts()
+    {
+        var local = factory.CreateCompany("Север");
+        var ivan = factory.CreateEmployee("Иван", local)!;
+        using var otherContext = new ApplicationContext();
+        using var otherFactory = new CEFactory(new Repository(otherContext));
+        var other = otherFactory.CreateCompany("Юг");
+        var companies = new List<Company> { new Company("Запад", 6), other };
+
+        Assert.ThrowsAny<ArgumentException>(() => repository.AddCompanies(companies));
+
+        Assert.Same(local, Assert.Single(context.Companies));
+        Assert.Same(ivan, Assert.Single(local.Employees));
+        Assert.Same(local, ivan.Company);
+        Assert.Same(other, Assert.Single(otherContext.Companies));
+        Assert.Empty(other.Employees);
+    }
+
+    [Fact]
+    public void AddCompanies_ForeignEmployeeInNewCompany_PreservesBothContexts()
+    {
+        var local = factory.CreateCompany("Север");
+        var ivan = factory.CreateEmployee("Иван", local)!;
+        using var otherContext = new ApplicationContext();
+        using var otherFactory = new CEFactory(new Repository(otherContext));
+        var other = otherFactory.CreateCompany("Юг");
+        var maria = otherFactory.CreateEmployee("Мария", other)!;
+        var incoming = new Company("Восток", 7);
+        incoming.Employees.Add(maria);
+
+        Assert.ThrowsAny<ArgumentException>(() =>
+            repository.AddCompanies(new List<Company> { incoming }));
+
+        Assert.Same(local, Assert.Single(context.Companies));
+        Assert.Same(ivan, Assert.Single(local.Employees));
+        Assert.Same(local, ivan.Company);
+        Assert.Same(other, Assert.Single(otherContext.Companies));
+        Assert.Same(maria, Assert.Single(other.Employees));
+        Assert.Same(other, maria.Company);
+        Assert.Equal(other.Id, maria.CompanyId);
+    }
+
+    [Fact]
     public void AddCompanies_EmptyList_ClearsContext()
     {
-        factory.CreateCompany("Север");
+        var old = factory.CreateCompany("Север");
+        var employee = factory.CreateEmployee("Иван", old)!;
 
         int count = repository.AddCompanies(new List<Company>());
 
         Assert.Equal(0, count);
         Assert.Empty(context.Companies);
+        Assert.Empty(old.Employees);
+        Assert.Null(employee.Company);
     }
 
     [Theory]

@@ -3,6 +3,7 @@ namespace libCompEmp;
 public class Employee
 {
     private string _name = string.Empty;
+    internal RecordState State { get; } = new();
 
     public int Id { get; private set; }
     public string Name

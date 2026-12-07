@@ -187,6 +187,63 @@ public class EmployeeTests : IDisposable
     }
 
     [Fact]
+    public void AddEmployees_OwnCompanies_MoveEmployeeAndReleasePreviousRoster()
+    {
+        var old = factory.CreateEmployee("Иван", company)!;
+        var other = factory.CreateCompany("Юг");
+        var incoming = factory.CreateEmployee("Мария", other)!;
+        var detached = new Employee("Олег", 3, 10);
+
+        int count = repository.AddEmployees(new List<Employee> { incoming, detached }, company);
+
+        Assert.Equal(2, count);
+        Assert.Empty(other.Employees);
+        Assert.Equal(new[] { incoming, detached }, company.Employees);
+        Assert.Null(old.Company);
+        Assert.Same(company, incoming.Company);
+        Assert.Same(company, detached.Company);
+        Assert.Equal(company.Id, incoming.CompanyId);
+        Assert.Equal(company.Id, detached.CompanyId);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AddEmployees_NonpositiveId_PreservesCurrentRoster(int id)
+    {
+        var ivan = factory.CreateEmployee("Иван", company)!;
+        var incoming = new Employee("Мария", id, company.Id);
+
+        Assert.ThrowsAny<ArgumentException>(() =>
+            repository.AddEmployees(new List<Employee> { incoming }, company));
+
+        Assert.Same(ivan, Assert.Single(company.Employees));
+        Assert.Same(company, ivan.Company);
+        Assert.Null(incoming.Company);
+    }
+
+    [Fact]
+    public void AddEmployees_ForeignEmployee_PreservesBothRosters()
+    {
+        var ivan = factory.CreateEmployee("Иван", company)!;
+        using var otherContext = new ApplicationContext();
+        using var otherFactory = new CEFactory(new Repository(otherContext));
+        var other = otherFactory.CreateCompany("Юг");
+        var maria = otherFactory.CreateEmployee("Мария", other)!;
+        var detached = new Employee("Олег", 5, company.Id);
+
+        Assert.ThrowsAny<ArgumentException>(() =>
+            repository.AddEmployees(new List<Employee> { detached, maria }, company));
+
+        Assert.Same(ivan, Assert.Single(company.Employees));
+        Assert.Same(company, ivan.Company);
+        Assert.Null(detached.Company);
+        Assert.Same(maria, Assert.Single(other.Employees));
+        Assert.Same(other, maria.Company);
+        Assert.Equal(other.Id, maria.CompanyId);
+    }
+
+    [Fact]
     public void AddEmployees_EmptyList_ClearsEmployees()
     {
         repository.AddEmployee("Иван", company);
